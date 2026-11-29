@@ -148,8 +148,18 @@ class SceneHandler:
         prev_selected = list(bpy.context.selected_objects)
 
         try:
-            if ext == ".glb" or ext == ".gltf":
+            if ext in (".glb", ".gltf"):
                 bpy.ops.import_scene.gltf(filepath=file_path)
+            elif ext in (".usd", ".usda", ".usdc", ".usdz"):
+                try:
+                    bpy.ops.wm.usd_import(
+                        filepath=file_path,
+                        import_materials=True,
+                        import_usd_preview=True,
+                        set_material_blend=True,
+                    )
+                except TypeError:
+                    bpy.ops.wm.usd_import(filepath=file_path)
             elif ext == ".obj":
                 bpy.ops.wm.obj_import(filepath=file_path, global_scale=unit_scale)
             elif ext == ".stl":
@@ -165,8 +175,8 @@ class SceneHandler:
                 sc_id = f"{base_name}_{idx}" if base_name in synced_ids else base_name
                 synced_ids.add(sc_id)
 
-                # Extract world-transformed vertices (GLB is already in meters; OBJ/STL scaled by importer)
-                scale_factor = 1.0 if ext in (".glb", ".gltf", ".obj", ".stl") else unit_scale
+                # Extract world-transformed vertices (GLB and USD are already in meters; OBJ/STL scaled by importer)
+                scale_factor = 1.0 if ext in (".glb", ".gltf", ".usd", ".usda", ".usdc", ".usdz", ".obj", ".stl") else unit_scale
                 mesh_copy = imp_obj.data.copy()
                 if not imp_obj.matrix_world.is_identity:
                     mesh_copy.transform(imp_obj.matrix_world)

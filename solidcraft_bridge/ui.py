@@ -22,7 +22,8 @@ class ConnectButton(bpy.types.Operator):
         cli_path = prefs.get_resolved_cli_path() if prefs else ""
         temp_dir = prefs.temp_dir if prefs else ""
         server = context.scene.prop_solidcraft_server
-        solidcraft_client.connect(cli_path=cli_path, server=server, custom_temp_dir=temp_dir)
+        token = context.scene.prop_solidcraft_token
+        solidcraft_client.connect(cli_path=cli_path, server=server, token=token, custom_temp_dir=temp_dir)
         return {'FINISHED'}
 
 
@@ -60,6 +61,10 @@ class RefreshButton(bpy.types.Operator):
             unit_scale=scene.prop_solidcraft_unit_scale,
             weld_vertices=scene.prop_solidcraft_weld_vertices,
             quad_mode=scene.prop_solidcraft_quad_mode,
+            quality=scene.prop_solidcraft_mesh_quality,
+            chord=scene.prop_solidcraft_chord_mm,
+            glb_hierarchy=scene.prop_solidcraft_glb_hierarchy,
+            usd_render_setup=scene.prop_solidcraft_usd_render_setup,
         )
         return {'FINISHED'}
 
@@ -82,6 +87,10 @@ class StartLiveLinkButton(bpy.types.Operator):
                 "unit_scale": sc.prop_solidcraft_unit_scale,
                 "weld_vertices": sc.prop_solidcraft_weld_vertices,
                 "quad_mode": sc.prop_solidcraft_quad_mode,
+                "quality": sc.prop_solidcraft_mesh_quality,
+                "chord": sc.prop_solidcraft_chord_mm,
+                "glb_hierarchy": sc.prop_solidcraft_glb_hierarchy,
+                "usd_render_setup": sc.prop_solidcraft_usd_render_setup,
                 "interval": sc.prop_solidcraft_live_interval,
             }
 
@@ -130,7 +139,8 @@ class SolidCraftPanel(bpy.types.Panel):
         box = layout.box()
         if solidcraft_client.connected:
             box.operator("solidcraft.disconnect", text="Disconnect", icon='UNLINKED')
-            box.label(text=f"Connected: {solidcraft_client.server}", icon='LINKED')
+            ver_tag = f" v{solidcraft_client.solidcraft_version}" if solidcraft_client.solidcraft_version else ""
+            box.label(text=f"Connected{ver_tag}: {solidcraft_client.server}", icon='LINKED')
             if solidcraft_client.design_name:
                 box.label(text=f"Design: {solidcraft_client.design_name}")
         else:
@@ -140,6 +150,8 @@ class SolidCraftPanel(bpy.types.Panel):
                 box.operator("solidcraft.open_preferences", text="Set CLI Path...", icon='PREFERENCES')
             box.operator("solidcraft.connect", text="Connect", icon='LINKED')
             box.prop(scene, "prop_solidcraft_server", text="Host:Port")
+            if scene.prop_solidcraft_server.strip():
+                box.prop(scene, "prop_solidcraft_token", text="Token")
 
         if wm.solidcraft_status:
             layout.label(text=wm.solidcraft_status, icon='TIME' if wm.solidcraft_busy else 'INFO')
@@ -151,10 +163,18 @@ class SolidCraftPanel(bpy.types.Panel):
             box = layout.box()
             box.operator("solidcraft.refresh", text="Refresh", icon='FILE_REFRESH')
             box.prop(scene, "prop_solidcraft_export_format", text="Format")
+            box.prop(scene, "prop_solidcraft_mesh_quality", text="Quality")
+            if scene.prop_solidcraft_mesh_quality == "custom":
+                box.prop(scene, "prop_solidcraft_chord_mm", text="Chord (mm)")
             box.prop(scene, "prop_solidcraft_only_visible", text="Only Visible")
-            box.prop(scene, "prop_solidcraft_unit_scale", text="Unit Scale")
+            if scene.prop_solidcraft_export_format in ("3mf-tagged", "3mf", "obj", "stl"):
+                box.prop(scene, "prop_solidcraft_unit_scale", text="Unit Scale")
             if scene.prop_solidcraft_export_format in ("3mf-tagged", "3mf"):
                 box.prop(scene, "prop_solidcraft_weld_vertices", text="Weld Vertices")
+            elif scene.prop_solidcraft_export_format == "glb":
+                box.prop(scene, "prop_solidcraft_glb_hierarchy", text="Hierarchy")
+            elif scene.prop_solidcraft_export_format in ("usdz", "usdc"):
+                box.prop(scene, "prop_solidcraft_usd_render_setup", text="Render Setup")
             box.prop(scene, "prop_solidcraft_quad_mode", text="Quad Faces")
 
             layout.separator()

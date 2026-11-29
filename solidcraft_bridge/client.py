@@ -20,8 +20,10 @@ class SolidCraftClient:
         self.live_link = False
         self.server = ""
         self.design_name = ""
+        self.solidcraft_version = ""
         self.available_tools = set()
         self.last_error = ""
+        self._legacy_inspect = False
 
         self._req_id = 0
         self._rpc_lock = threading.Lock()
@@ -73,7 +75,7 @@ class SolidCraftClient:
         except Exception:
             pass
 
-    def connect(self, cli_path, server="", custom_temp_dir=""):
+    def connect(self, cli_path, server="", token="", custom_temp_dir=""):
         if self.connected:
             return
 
@@ -87,49 +89,62 @@ class SolidCraftClient:
         self._set_status("Connecting to SolidCraft...", busy=True)
         thread = threading.Thread(
             target=self._connect_worker,
-            args=(cli_path, server.strip(), custom_temp_dir),
+            args=(cli_path, server.strip(), token.strip(), custom_temp_dir),
             daemon=True,
         )
         thread.start()
 
-    def _connect_worker(self, cli_path, server, custom_temp_dir):
+    def _spawn_mcp_process(self, cli_path, server, token, temp_dir, use_modern_flags=True):
+        cmd = [cli_path, "mcp", "--allow-path", temp_dir]
+        if use_modern_flags:
+            cmd.extend(["--compact", "--structured"])
+        if server:
+            cmd.extend(["--connect", server])
+            if token:
+                cmd.extend(["--token", token])
+
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        self._stderr_tail = []
+        self.proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            creationflags=creationflags,
+        )
+
+        self._stderr_thread = threading.Thread(
+            target=self._read_stderr_loop,
+            args=(self.proc.stderr,),
+            daemon=True,
+        )
+        self._stderr_thread.start()
+
+        # MCP JSON-RPC 2.0 handshake
+        init_res = self._rpc("initialize", {
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": {
+                "name": "solidcraft-blender-bridge",
+                "version": "1.2.0",
+            },
+        })
+        self._notify("notifications/initialized", {})
+        return init_res
+
+    def _connect_worker(self, cli_path, server, token, custom_temp_dir):
         try:
             temp_dir = self._ensure_temp_dir(custom_temp_dir)
-            cmd = [cli_path, "mcp", "--allow-path", temp_dir]
-            if server:
-                cmd.extend(["--connect", server])
-
-            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            self._stderr_tail = []
-            self.proc = subprocess.Popen(
-                cmd,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                bufsize=1,
-                creationflags=creationflags,
-            )
-
-            self._stderr_thread = threading.Thread(
-                target=self._read_stderr_loop,
-                args=(self.proc.stderr,),
-                daemon=True,
-            )
-            self._stderr_thread.start()
-
-            # MCP JSON-RPC 2.0 handshake
-            self._rpc("initialize", {
-                "protocolVersion": "2025-03-26",
-                "capabilities": {},
-                "clientInfo": {
-                    "name": "solidcraft-blender-bridge",
-                    "version": "1.1.2",
-                },
-            })
-            self._notify("notifications/initialized", {})
+            try:
+                init_res = self._spawn_mcp_process(cli_path, server, token, temp_dir, use_modern_flags=True)
+            except Exception:
+                # Fallback for older solidcraft-cli builds that do not support --compact / --structured
+                self._terminate_process_only()
+                init_res = self._spawn_mcp_process(cli_path, server, token, temp_dir, use_modern_flags=False)
 
             # Discover available tools
             tools_res = self._rpc("tools/list", {})
@@ -137,10 +152,23 @@ class SolidCraftClient:
                 t.get("name", "") for t in tools_res.get("tools", []) if isinstance(t, dict)
             }
 
+            # Read SolidCraft version from serverInfo or version tool
+            server_info = init_res.get("serverInfo") if isinstance(init_res, dict) else None
+            sc_ver = server_info.get("version", "") if isinstance(server_info, dict) else ""
+            if not sc_ver and "version" in self.available_tools:
+                try:
+                    ver_info = self._call_tool("version", {})
+                    if isinstance(ver_info, dict) and ver_info.get("version"):
+                        sc_ver = str(ver_info["version"])
+                except Exception:
+                    pass
+
             self.connected = True
             self.server = server if server else "auto (local control)"
+            self.solidcraft_version = sc_ver
             self.last_error = ""
             self._last_fingerprint = None
+            self._legacy_inspect = False
 
             # Fetch initial design name safely
             try:
@@ -150,7 +178,8 @@ class SolidCraftClient:
                 self.design_name = "SolidCraft_Design"
 
             bpy.app.timers.register(lambda: self.handler.on_connect(), first_interval=0.001)
-            self._set_status(f"Connected ({self.server})", busy=False)
+            ver_suffix = f" v{sc_ver}" if sc_ver else ""
+            self._set_status(f"Connected{ver_suffix} ({self.server})", busy=False)
 
         except Exception as exc:
             tail = " | ".join(self._stderr_tail[-3:])
@@ -165,12 +194,13 @@ class SolidCraftClient:
         self._cleanup_process()
         self.connected = False
         self.design_name = ""
+        self.solidcraft_version = ""
         self.available_tools.clear()
         self._last_fingerprint = None
         bpy.app.timers.register(lambda: self.handler.on_disconnect(), first_interval=0.001)
         self._set_status("Disconnected", busy=False)
 
-    def _cleanup_process(self):
+    def _terminate_process_only(self):
         proc = self.proc
         self.proc = None
         if proc is not None:
@@ -187,6 +217,9 @@ class SolidCraftClient:
                     proc.kill()
                 except Exception:
                     pass
+
+    def _cleanup_process(self):
+        self._terminate_process_only()
 
         if self._owns_temp_dir and self.temp_dir and os.path.isdir(self.temp_dir):
             try:
@@ -250,13 +283,33 @@ class SolidCraftClient:
         return _parse_mcp_payload(result)
 
     def inspect_design(self):
-        # Always pass measure=False so large assemblies never stall SolidCraft's UI
+        # Request minimal metadata (no heavy geometry measurement, sketches, timeline, or joints)
+        if not self._legacy_inspect:
+            try:
+                return self._call_tool("inspect_design", {
+                    "measure": False,
+                    "sketches": False,
+                    "timeline": False,
+                    "joints": False,
+                })
+            except RuntimeError:
+                self._legacy_inspect = True
         return self._call_tool("inspect_design", {"measure": False})
 
-    def export_model(self, export_format="3mf-tagged", bodies=None):
+    def export_model(
+        self,
+        export_format="3mf-tagged",
+        bodies=None,
+        quality="standard",
+        chord=0.0,
+        glb_hierarchy=True,
+        usd_render_setup="",
+    ):
         ext_map = {
             "3mf-tagged": "3mf",
             "3mf": "3mf",
+            "usdz": "usdz",
+            "usdc": "usdc",
             "glb": "glb",
             "obj": "obj",
             "stl": "stl",
@@ -273,13 +326,41 @@ class SolidCraftClient:
         if bodies:
             args["bodies"] = bodies
 
+        # Tessellation quality or explicit chord tolerance (mm)
+        if quality == "custom" and chord and float(chord) >= 0.001:
+            args["chord"] = max(0.001, min(1000.0, float(chord)))
+        elif quality in ("standard", "fine", "finest"):
+            args["quality"] = quality
+
+        # Format-specific SolidCraft 0.51+ options
+        if export_format == "glb":
+            args["hierarchy"] = bool(glb_hierarchy)
+        elif export_format in ("usdz", "usdc"):
+            args["purpose"] = "distribution"
+            if export_format == "usdz":
+                args["images"] = True
+            if usd_render_setup and usd_render_setup.strip():
+                args["render_setup"] = usd_render_setup.strip()
+
         try:
             self._call_tool("export", args)
         except RuntimeError as exc:
-            # Graceful fallback if an older SolidCraft version rejects explicit format name (e.g. glb)
-            if "format" in str(exc).lower() and export_format in ("glb", "3mf-tagged"):
-                fallback_fmt = "3mf" if export_format == "3mf-tagged" else "obj"
-                fallback_ext = "3mf" if fallback_fmt == "3mf" else "obj"
+            err_lower = str(exc).lower()
+            # Graceful fallback if an older SolidCraft version rejects newer parameters
+            if any(k in err_lower for k in ("quality", "chord", "hierarchy", "purpose", "images", "render_setup", "unknown field")):
+                minimal_args = {"path": out_path, "format": export_format}
+                if bodies:
+                    minimal_args["bodies"] = bodies
+                try:
+                    self._call_tool("export", minimal_args)
+                    return out_path, export_format
+                except RuntimeError as exc2:
+                    exc = exc2
+                    err_lower = str(exc2).lower()
+
+            if "format" in err_lower and export_format in ("glb", "3mf-tagged", "usdz", "usdc"):
+                fallback_fmt = "3mf" if export_format == "3mf-tagged" else "glb" if export_format in ("usdz", "usdc") else "obj"
+                fallback_ext = ext_map.get(fallback_fmt, "obj")
                 out_path = os.path.join(self.temp_dir, f"solidcraft_bridge_sync.{fallback_ext}")
                 self._call_tool("export", {"path": out_path, "format": fallback_fmt})
                 return out_path, fallback_fmt
@@ -287,17 +368,49 @@ class SolidCraftClient:
 
         return out_path, export_format
 
-    def refresh(self, export_format="3mf-tagged", only_visible=True, unit_scale=0.001, weld_vertices=True, quad_mode="ALL_QUADS"):
+    def refresh(
+        self,
+        export_format="3mf-tagged",
+        only_visible=True,
+        unit_scale=0.001,
+        weld_vertices=True,
+        quad_mode="ALL_QUADS",
+        quality="standard",
+        chord=0.0,
+        glb_hierarchy=True,
+        usd_render_setup="",
+    ):
         if not self.connected:
             return
         thread = threading.Thread(
             target=self._refresh_worker,
-            args=(export_format, only_visible, unit_scale, weld_vertices, quad_mode),
+            args=(
+                export_format,
+                only_visible,
+                unit_scale,
+                weld_vertices,
+                quad_mode,
+                quality,
+                chord,
+                glb_hierarchy,
+                usd_render_setup,
+            ),
             daemon=True,
         )
         thread.start()
 
-    def _refresh_worker(self, export_format, only_visible, unit_scale, weld_vertices, quad_mode="ALL_QUADS"):
+    def _refresh_worker(
+        self,
+        export_format,
+        only_visible,
+        unit_scale,
+        weld_vertices,
+        quad_mode="ALL_QUADS",
+        quality="standard",
+        chord=0.0,
+        glb_hierarchy=True,
+        usd_render_setup="",
+    ):
         if not self._sync_lock.acquire(blocking=False):
             return
         try:
@@ -312,7 +425,14 @@ class SolidCraftClient:
                 if visible_bodies is not None and len(visible_bodies) > 0:
                     bodies_filter = visible_bodies
 
-            out_path, actual_fmt = self.export_model(export_format=export_format, bodies=bodies_filter)
+            out_path, actual_fmt = self.export_model(
+                export_format=export_format,
+                bodies=bodies_filter,
+                quality=quality,
+                chord=chord,
+                glb_hierarchy=glb_hierarchy,
+                usd_render_setup=usd_render_setup,
+            )
 
             def _apply_sync():
                 try:
@@ -375,6 +495,10 @@ class SolidCraftClient:
                         unit_scale=settings.get("unit_scale", 0.001),
                         weld_vertices=settings.get("weld_vertices", True),
                         quad_mode=settings.get("quad_mode", "ALL_QUADS"),
+                        quality=settings.get("quality", "standard"),
+                        chord=settings.get("chord", 0.0),
+                        glb_hierarchy=settings.get("glb_hierarchy", True),
+                        usd_render_setup=settings.get("usd_render_setup", ""),
                     )
             except Exception as exc:
                 self.handler.report({'WARNING'}, f"Live Link poll error: {exc}")
@@ -398,8 +522,13 @@ def _extract_mcp_text(result):
 
 
 def _parse_mcp_payload(result):
-    if isinstance(result.get("structuredContent"), (dict, list)):
-        return result["structuredContent"]
+    sc = result.get("structuredContent")
+    if isinstance(sc, dict):
+        if "result" in sc:
+            return sc["result"]
+        return sc
+    if isinstance(sc, list):
+        return sc
     text = _extract_mcp_text(result)
     if not text:
         return result
@@ -446,5 +575,26 @@ def _extract_visible_body_names(info):
 
 
 def _compute_fingerprint(info) -> str:
+    if isinstance(info, dict) and "revision" in info:
+        bodies = info.get("bodies")
+        body_sig = []
+        if isinstance(bodies, list):
+            for b in bodies:
+                if isinstance(b, dict):
+                    body_sig.append((
+                        b.get("name") or b.get("id"),
+                        b.get("visible", True),
+                        b.get("hidden", False),
+                    ))
+                else:
+                    body_sig.append(str(b))
+        sig = {
+            "name": _extract_design_name(info),
+            "revision": info.get("revision"),
+            "bodies": body_sig,
+        }
+        canonical = json.dumps(sig, sort_keys=True, default=str)
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
     canonical = json.dumps(info, sort_keys=True, default=str)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

@@ -2,7 +2,7 @@ bl_info = {
     "name": "SolidCraft Bridge",
     "description": "Live bridge from SolidCraft parametric CAD to Blender via solidcraft-cli MCP",
     "author": "SolidCraft Bridge Contributors",
-    "version": (1, 1, 2),
+    "version": (1, 2, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > SolidCraft",
     "category": "Object",
@@ -57,16 +57,53 @@ def register():
         description="Leave blank to auto-detect running SolidCraft, or specify e.g. 127.0.0.1:7878",
         default="",
     )
+    bpy.types.Scene.prop_solidcraft_token = bpy.props.StringProperty(
+        name="Token",
+        description="Optional control-channel auth token when connecting to Host:Port",
+        default="",
+        subtype='PASSWORD',
+    )
     bpy.types.Scene.prop_solidcraft_export_format = bpy.props.EnumProperty(
         name="Export Format",
         items=[
             ("3mf-tagged", "3MF Tagged (Face IDs)", "Export 3MF with B-Rep face tags for CAD face selection & edge marking"),
             ("3mf", "3MF", "Standard 3MF mesh export"),
-            ("glb", "GLB (Materials)", "Binary glTF export preserving SolidCraft colors/materials"),
+            ("usdz", "USDZ (Materials & Textures)", "OpenUSD package in meters (Z-up) with materials, decals, and PBR textures"),
+            ("usdc", "USDC (Fast OpenUSD)", "Binary OpenUSD in meters (Z-up) with materials and assembly hierarchy"),
+            ("glb", "GLB (Materials)", "Binary glTF export preserving SolidCraft colors, PBR, and Glass transmission"),
             ("obj", "OBJ", "Wavefront OBJ export"),
             ("stl", "STL", "Binary STL export"),
         ],
         default="3mf-tagged",
+    )
+    bpy.types.Scene.prop_solidcraft_mesh_quality = bpy.props.EnumProperty(
+        name="Mesh Quality",
+        description="SolidCraft tessellation accuracy for curved faces (chord tolerance)",
+        items=[
+            ("standard", "Standard (2e-4)", "Balanced mesh density (chord 2e-4 of body size)"),
+            ("fine", "Fine (5e-5)", "Smoother curved surfaces (chord 5e-5 of body size)"),
+            ("finest", "Finest (1e-5)", "Highest tessellation accuracy (chord 1e-5 of body size)"),
+            ("custom", "Custom Chord (mm)", "Use an explicit chord tolerance in millimeters"),
+        ],
+        default="standard",
+    )
+    bpy.types.Scene.prop_solidcraft_chord_mm = bpy.props.FloatProperty(
+        name="Chord (mm)",
+        description="Explicit tessellation chord tolerance in millimeters (0.001 to 1000)",
+        default=0.05,
+        min=0.001,
+        max=1000.0,
+        precision=3,
+    )
+    bpy.types.Scene.prop_solidcraft_glb_hierarchy = bpy.props.BoolProperty(
+        name="GLB Hierarchy",
+        description="Preserve per-occurrence node hierarchy in GLB exports",
+        default=True,
+    )
+    bpy.types.Scene.prop_solidcraft_usd_render_setup = bpy.props.StringProperty(
+        name="Render Setup",
+        description="Optional saved SolidCraft render setup name for USDZ image textures and glass IOR",
+        default="",
     )
     bpy.types.Scene.prop_solidcraft_only_visible = bpy.props.BoolProperty(
         name="Only Visible",
@@ -128,7 +165,12 @@ def unregister():
 
     for prop in (
         "prop_solidcraft_server",
+        "prop_solidcraft_token",
         "prop_solidcraft_export_format",
+        "prop_solidcraft_mesh_quality",
+        "prop_solidcraft_chord_mm",
+        "prop_solidcraft_glb_hierarchy",
+        "prop_solidcraft_usd_render_setup",
         "prop_solidcraft_only_visible",
         "prop_solidcraft_unit_scale",
         "prop_solidcraft_weld_vertices",

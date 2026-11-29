@@ -1,30 +1,32 @@
-# SolidCraft Bridge for Blender (`v1.1.2`)
+# SolidCraft Bridge for Blender (`v1.2.0`)
 
 A Plasticity-style live bridge addon that syncs parametric CAD models from **SolidCraft** directly into **Blender** (4.2+ / 5.x) with zero external Python dependencies.
 
 ## Features
 - **In-Place Mesh Updates:** Updates `SolidCraft/<Design>/Inbox` meshes in-place so Blender materials, modifiers, UV seams, and transforms are preserved across syncs.
-- **Quad Faces:** Automatically converts triangulated CAD exports into quad faces (`tris_to_quads`) while strictly preserving CAD B-Rep face boundaries and sharp edges.
+- **Mesh Quality & Chord Control:** Choose `Standard`, `Fine`, `Finest`, or an explicit `Custom Chord (mm)` tessellation tolerance directly from the Blender panel (`solidcraft-cli 0.51+`).
+- **Multiple Export Formats:** Supports `3mf-tagged` (B-Rep face IDs), `3mf`, `usdz` / `usdc` (native Z-up OpenUSD in meters with materials, decals, and optional SolidCraft Render Setup PBR/glass textures), `glb` (PBR + Glass transmission + optional hierarchy), `obj`, and `stl`.
+- **Quad Faces:** Converts triangulated CAD exports into quad faces (`All Quads (100%)`, `Join Quads (Low Poly)`, or `Off`) while strictly preserving CAD B-Rep face boundaries and sharp edges.
 - **CAD Face ID Utilities:** Supports `3mf-tagged` exports (with automatic dihedral-angle fallback) to power **Select SolidCraft Face(s)**, **Select SolidCraft Edges**, **Auto Mark Edges**, **Merge UV Seams**, and **Paint SolidCraft Faces**.
-- **Live Link:** Background polling via `inspect_design(measure=False)` automatically re-syncs only when your SolidCraft design actually changes.
+- **Fast Live Link:** Uses `solidcraft-cli mcp --compact --structured` and minimal revision-based `inspect_design` polling (ignoring selection-only changes) to re-sync automatically when your design changes.
 - **Undo-Safe:** Rescans the `Inbox` collection before every sync.
 
 ## Installation
-1. Download the latest `solidcraft-blender-addon-v1.1.2.zip` from [Releases](https://github.com/krisppy/solidcraft-to-blender/releases) (or zip the `solidcraft_bridge/` folder).
+1. Download the latest `solidcraft-blender-addon-v1.2.0.zip` from [Releases](https://github.com/krisppy/solidcraft-to-blender/releases) (or zip the `solidcraft_bridge/` folder).
 2. In **Blender**, go to **Edit → Preferences → Add-ons**.
-3. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.1.2.zip`.
+3. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.2.0.zip`.
 4. Enable **Object: SolidCraft Bridge**.
 5. Expand the addon preferences and verify `solidcraft-cli` was auto-detected (or browse to `solidcraft-cli.exe`).
 
 ## Usage
 1. In **SolidCraft**, enable the local Control Channel in **Preferences** (or launch SolidCraft with `solidcraft --control 7878`).
 2. In **Blender**, open the 3D Viewport sidebar (`N`) → **SolidCraft** tab.
-3. Click **Connect** (leave `Host:Port` blank for auto-detection, or enter `127.0.0.1:7878`).
+3. Click **Connect** (leave `Host:Port` blank for auto-detection, or enter `127.0.0.1:7878` and optional auth `Token`).
 4. Click **Refresh** to pull your model, or **Live Link** for automatic updates.
 
 ## Requirements
 - **Blender** 4.2.0 or newer
-- **SolidCraft** with `solidcraft-cli`
+- **SolidCraft** with `solidcraft-cli` (0.51+ recommended; backwards-compatible with older builds)
 
 ## License
 GNU General Public License v3.0 or later (`GPL-3.0-or-later`).
