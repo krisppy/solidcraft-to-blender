@@ -1,4 +1,15 @@
-# SolidCraft Bridge for Blender (`v1.2.0`)
+<p align="center">
+  <img src="assets/banner.jpg" alt="SolidCraft Bridge — Live CAD to Blender Bridge" width="560" />
+</p>
+
+<h1 align="center">SolidCraft Bridge for Blender</h1>
+
+<p align="center">
+  <a href="https://github.com/krisppy/solidcraft-to-blender/releases/latest"><img src="https://img.shields.io/github/v/release/krisppy/solidcraft-to-blender?style=flat-square&color=f97316" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/Blender-4.2%2B%20%7C%205.x-EA7600?style=flat-square&logo=blender&logoColor=white" alt="Blender 4.2+ / 5.x" />
+  <img src="https://img.shields.io/badge/SolidCraft-CLI%200.51%2B-06b6d4?style=flat-square" alt="SolidCraft CLI 0.51+" />
+  <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-blue?style=flat-square" alt="License" />
+</p>
 
 A Plasticity-style live bridge addon that syncs parametric CAD models from **SolidCraft** directly into **Blender** (4.2+ / 5.x) with zero external Python dependencies.
 
