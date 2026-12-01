@@ -140,6 +140,12 @@ class SolidCraftPreferences(bpy.types.AddonPreferences):
         update=_redraw_viewports,
     )
 
+    auto_check_updates: bpy.props.BoolProperty(
+        name="Auto-check for updates on startup",
+        description="Check GitHub Releases once every 24 hours when Blender starts (requires Online Access)",
+        default=True,
+    )
+
     def get_resolved_cli_path(self) -> str:
         if self.cli_path:
             expanded = bpy.path.abspath(self.cli_path)
@@ -148,6 +154,8 @@ class SolidCraftPreferences(bpy.types.AddonPreferences):
         return find_solidcraft_cli()
 
     def draw(self, context):
+        from . import updater
+
         layout = self.layout
         layout.prop(self, "cli_path")
         layout.prop(self, "temp_dir")
@@ -161,6 +169,8 @@ class SolidCraftPreferences(bpy.types.AddonPreferences):
             row.prop(self, "ui_corner_radius")
             ui_box.prop(self, "ui_cta_style")
 
+        updater.draw_prefs_box(layout, self, "solidcraft.check_updates", "solidcraft.open_release_page")
+
         resolved = self.get_resolved_cli_path()
         box = layout.box()
         if resolved:
@@ -172,3 +182,25 @@ class SolidCraftPreferences(bpy.types.AddonPreferences):
         box.label(text="Setup in SolidCraft:", icon='INFO')
         box.label(text="1. Enable the Control Channel in SolidCraft Preferences (or launch with --control 7878).")
         box.label(text="2. In Blender, open View3D > Sidebar (N) > SolidCraft and click Connect.")
+
+
+class CheckUpdatesButton(bpy.types.Operator):
+    bl_idname = "solidcraft.check_updates"
+    bl_label = "Check for Updates"
+    bl_description = "Check GitHub Releases for a newer version of SolidCraft Bridge"
+
+    def execute(self, context):
+        from . import updater
+        updater.check_async(force=True)
+        return {'FINISHED'}
+
+
+class OpenReleasePageButton(bpy.types.Operator):
+    bl_idname = "solidcraft.open_release_page"
+    bl_label = "Open Release Page"
+    bl_description = "Open the latest SolidCraft Bridge release page on GitHub"
+
+    def execute(self, context):
+        from . import updater
+        updater.open_release_page()
+        return {'FINISHED'}

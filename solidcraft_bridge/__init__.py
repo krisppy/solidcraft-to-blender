@@ -2,7 +2,7 @@ bl_info = {
     "name": "SolidCraft Bridge",
     "description": "Live bridge from SolidCraft parametric CAD to Blender via solidcraft-cli MCP",
     "author": "SolidCraft Bridge Contributors",
-    "version": (1, 4, 3),
+    "version": (1, 5, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > SolidCraft",
     "category": "Object",
@@ -30,10 +30,11 @@ handler_inst.client = solidcraft_client
 if _reloading:
     importlib.reload(preferences)
     importlib.reload(operators)
+    importlib.reload(updater)
     importlib.reload(cinema_ui)
     importlib.reload(ui)
 else:
-    from . import cinema_ui, operators, preferences, ui
+    from . import cinema_ui, operators, preferences, ui, updater
 
 
 def select_similar(self, context):
@@ -42,6 +43,8 @@ def select_similar(self, context):
 
 CLASSES = (
     preferences.SolidCraftPreferences,
+    preferences.CheckUpdatesButton,
+    preferences.OpenReleasePageButton,
     ui.ConnectButton,
     ui.DisconnectButton,
     ui.RefreshButton,
@@ -168,6 +171,12 @@ def register():
     )
 
     cinema_ui.register_card()
+
+    def _auto_upd_enabled():
+        addon = bpy.context.preferences.addons.get(__package__)
+        return bool(addon and getattr(addon.preferences, "auto_check_updates", True))
+
+    updater.schedule_startup_check(_auto_upd_enabled)
 
 
 def unregister():

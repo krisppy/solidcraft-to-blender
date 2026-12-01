@@ -725,17 +725,21 @@ def _build_card(context, region):
     add_w("topbar", 2.5, gap=10.0, x_pos=outer_l, w_val=outer_w)
 
     # Header (Logo + Title + Version + Status Dot)
+    from . import updater
     connected = solidcraft_client.connected
     busy = bool(wm.solidcraft_busy)
+    has_upd = updater.has_update()
     add_w(
         "header",
         34.0,
         gap=10.0,
         x_pos=outer_l,
         w_val=outer_w,
-        version=f"v{get_version_string()}",
+        version=f"{updater.latest_tag()} !" if has_upd else f"v{get_version_string()}",
+        has_update=has_upd,
         connected=connected,
         busy=busy,
+        act=("op", "solidcraft.open_release_page") if has_upd else None,
     )
 
     # --- 1. CONNECTION PANEL ---
@@ -1004,12 +1008,16 @@ def _draw_card_impl():
                 _draw_fill((rx + 38.0) * scale, (ry + 6.5) * scale, 6.0 * scale, 6.0 * scale, 3.0 * scale, dot_col)
                 _draw_text(status_txt, (rx + 48.0) * scale, (ry + 5.0) * scale, 10.5, TEXT_DIM, scale)
 
-                # Version pill on right
+                # Version pill on right (turns Amber & clickable when an update is available)
                 ver = it["version"]
                 vw = _text_width(ver, 10.0, scale) + 12.0
                 vx = rx + rw - vw
-                _draw_fill(vx * scale, (ry + 16.0) * scale, vw * scale, 16.0 * scale, 5.0 * scale, CYAN_PICK_BOT)
-                _draw_text(ver, 0, (ry + 20.0) * scale, 10.0, CYAN, scale, mid=(vx + vw * 0.5) * scale)
+                if it.get("has_update"):
+                    _draw_fill(vx * scale, (ry + 16.0) * scale, vw * scale, 16.0 * scale, 5.0 * scale, AMBER_TOP if hov else AMBER)
+                    _draw_text(ver, 0, (ry + 20.0) * scale, 10.0, TEXT_ON_ACCENT, scale, mid=(vx + vw * 0.5) * scale, bold=True)
+                else:
+                    _draw_fill(vx * scale, (ry + 16.0) * scale, vw * scale, 16.0 * scale, 5.0 * scale, CYAN_PICK_BOT)
+                    _draw_text(ver, 0, (ry + 20.0) * scale, 10.0, CYAN, scale, mid=(vx + vw * 0.5) * scale)
 
             elif kind == "panel":
                 _draw_fill((rx - 1.0) * scale, (ry - 1.0) * scale, (rw + 2.0) * scale, (rh + 2.0) * scale,
