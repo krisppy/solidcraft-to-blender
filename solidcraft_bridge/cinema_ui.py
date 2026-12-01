@@ -149,11 +149,29 @@ def _theme_tokens(context=None):
     }
 
 
+def _current_tab_name() -> str:
+    """Return the live bl_category (respects CleanPanels / Simple Tabs renames)."""
+    try:
+        from . import ui
+        cat = getattr(ui.SolidCraftCardHostPanel, "bl_category", "")
+        if cat:
+            return cat
+    except Exception:
+        pass
+    return _STATE.get("live_category") or TAB_NAME
+
+
 def note_panel_drawn(context):
-    """Called by SolidCraftPanel.draw() whenever our sidebar tab is active."""
+    """Called by SolidCraftCardHostPanel.draw() whenever our sidebar tab is active."""
     area = getattr(context, "area", None)
     if area is None or area.type != "VIEW_3D":
         return
+    for r in area.regions:
+        if r.type == "UI":
+            cat = getattr(r, "active_panel_category", "")
+            if cat and cat != "UNSUPPORTED":
+                _STATE["live_category"] = cat
+            break
     _STATE["panel_seen"][area.as_pointer()] = time.time()
     if not _STATE["was_visible"]:
         _STATE["was_visible"] = True
@@ -168,14 +186,14 @@ def _area_shows_card(context, area) -> bool:
     space = area.spaces.active
     if not getattr(space, "show_region_ui", False):
         return False
+    expected = _current_tab_name()
     for region in area.regions:
         if region.type == "UI":
             if region.width < 40:
                 return False
             cat = getattr(region, "active_panel_category", "")
-            if cat == TAB_NAME:
+            if cat in (TAB_NAME, expected) or (cat and cat == _STATE.get("live_category")):
                 return True
-            # Fallback if a Blender build returns UNSUPPORTED / empty for active_panel_category
             if cat in ("", "UNSUPPORTED"):
                 last_seen = _STATE["panel_seen"].get(area.as_pointer(), 0.0)
                 return (time.time() - last_seen) < 2.0
