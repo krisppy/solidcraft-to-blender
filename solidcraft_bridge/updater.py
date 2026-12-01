@@ -39,6 +39,16 @@ def _parse_version(tag: str) -> tuple[int, ...]:
 
 def _current_version() -> tuple[int, ...]:
     try:
+        manifest = os.path.join(os.path.dirname(os.path.abspath(__file__)), "blender_manifest.toml")
+        if os.path.isfile(manifest):
+            with open(manifest, "r", encoding="utf-8") as fh:
+                for line in fh:
+                    m = re.match(r'^\s*version\s*=\s*"([^"]+)"', line)
+                    if m:
+                        return _parse_version(m.group(1))
+    except Exception:
+        pass
+    try:
         from . import bl_info
         return tuple(int(v) for v in bl_info.get("version", (0, 0, 0)))
     except Exception:
