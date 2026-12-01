@@ -2,7 +2,7 @@ bl_info = {
     "name": "SolidCraft Bridge",
     "description": "Live bridge from SolidCraft parametric CAD to Blender via solidcraft-cli MCP",
     "author": "SolidCraft Bridge Contributors",
-    "version": (1, 3, 0),
+    "version": (1, 4, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > SolidCraft",
     "category": "Object",
@@ -22,7 +22,7 @@ handler = SceneHandler()
 solidcraft_client = SolidCraftClient(handler)
 handler.client = solidcraft_client
 
-from . import operators, preferences, ui
+from . import cinema_ui, operators, preferences, ui
 
 
 def select_similar(self, context):
@@ -39,7 +39,9 @@ CLASSES = (
     ui.OpenPreferencesButton,
     ui.RefreshTabsButton,
     ui.SwitchTabButton,
+    ui.SwitchToCardButton,
     ui.SolidCraftPanel,
+    cinema_ui.SolidCraftCinemaCardModal,
     operators.SelectByFaceIDOperator,
     operators.SelectByFaceIDEdgeOperator,
     operators.AutoMarkEdgesOperator,
@@ -153,8 +155,12 @@ def register():
         options={'HIDDEN'},
     )
 
+    cinema_ui.register_card()
+
 
 def unregister():
+    cinema_ui.unregister_card()
+
     try:
         solidcraft_client.disconnect()
     except Exception:

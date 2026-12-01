@@ -164,18 +164,60 @@ class SwitchTabButton(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class SwitchToCardButton(bpy.types.Operator):
+    bl_idname = "solidcraft.switch_to_card"
+    bl_label = "Cinema Card UI"
+    bl_description = "Switch to the Cinema Slate floating viewport card interface"
+
+    def execute(self, context):
+        from . import cinema_ui
+        prefs = _get_addon_prefs(context)
+        if prefs is not None:
+            prefs.ui_style = "CARD"
+        cinema_ui._STATE["failed"] = None
+        if cinema_ui._STATE.get("handle") is None:
+            cinema_ui.register_card()
+        for win in context.window_manager.windows:
+            for area in win.screen.areas:
+                if area.type == "VIEW_3D":
+                    area.tag_redraw()
+        return {'FINISHED'}
+
+
 class SolidCraftPanel(bpy.types.Panel):
     bl_idname = "OBJECT_PT_solidcraft_panel"
     bl_label = f"SolidCraft (v{get_version_string()})"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
     bl_category = 'SolidCraft'
+    bl_options = {'HIDE_HEADER'}
 
     def draw(self, context):
+        from . import cinema_ui
+
+        # Notify cinema_ui that our sidebar tab is active, and stay empty while
+        # the Cinema Slate GPU card renders cleanly over this region.
+        if (
+            cinema_ui.is_card_mode_enabled(context)
+            and cinema_ui._STATE.get("handle") is not None
+            and not cinema_ui._STATE.get("failed")
+        ):
+            cinema_ui.note_panel_drawn(context)
+            return
+
         layout = self.layout
         scene = context.scene
         wm = context.window_manager
         prefs = _get_addon_prefs(context)
+
+        hdr = layout.row(align=True)
+        hdr.label(text=f"SolidCraft (v{get_version_string()})", icon='MESH_CUBE')
+        hdr.operator("solidcraft.switch_to_card", text="Cinema Card", icon='WINDOW')
+
+        if cinema_ui._STATE.get("failed"):
+            err_box = layout.box()
+            err_box.label(text="Cinema Card fallback active:", icon='ERROR')
+            err_box.label(text=str(cinema_ui._STATE["failed"])[:64])
 
         # Connection section
         box = layout.box()

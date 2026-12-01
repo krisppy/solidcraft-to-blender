@@ -1,8 +1,9 @@
-# SolidCraft Bridge for Blender (v1.3.0)
+# SolidCraft Bridge for Blender (v1.4.0)
 
 A Plasticity-style live bridge addon that syncs parametric CAD models from **SolidCraft** directly into **Blender** (4.2+ / 5.x) with zero external Python dependencies.
 
 ## Features
+- **Cinema Slate Floating Viewport UI:** Zero-dependency `gpu` + `blf` floating card in the 3D Viewport with 1-click format/quality/quad chips, interactive sliders, animated hover tooltips, and a 1-click toggle to Blender's Classic N-Panel.
 - **In-Place Mesh Updates:** Updates `SolidCraft/<Design>/Inbox` meshes in-place so Blender materials, modifiers, UV seams, and transforms are preserved across syncs.
 - **Mesh Quality & Chord Control:** Choose `Standard`, `Fine`, `Finest`, or `Custom Chord (mm)` tessellation accuracy directly in the SolidCraft panel (`solidcraft-cli 0.51+`).
 - **Multiple Export Formats:** Supports `3mf-tagged`, `3mf`, `usdz`, `usdc`, `glb`, `obj`, and `stl`.
@@ -15,7 +16,7 @@ A Plasticity-style live bridge addon that syncs parametric CAD models from **Sol
 
 ## Installation
 1. In **Blender**, go to **Edit → Preferences → Add-ons**.
-2. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.3.0.zip`.
+2. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.4.0.zip`.
 3. Enable **Object: SolidCraft Bridge**.
 4. Expand the addon preferences and verify `solidcraft-cli` was auto-detected (or browse to `solidcraft-cli.exe`).
 

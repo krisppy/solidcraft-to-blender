@@ -13,6 +13,14 @@
 
 A Plasticity-style live bridge addon that syncs parametric CAD models from **SolidCraft** directly into **Blender** (4.2+ / 5.x) with zero external Python dependencies.
 
+## Cinema Slate Viewport UI
+<p align="center">
+  <img src="assets/solidcraft-n-panel.png" alt="SolidCraft Bridge Cinema Slate Floating Card UI with Animated Hover Tooltip" width="520" />
+</p>
+
+- **Floating Viewport Card (`gpu` + `blf`):** Modern top-lit Charcoal Slate, Electric Cyan, and Warm Amber interface directly in the 3D Viewport with 1-click format/quality/quad chips, interactive sliders, and animated hover tooltips explaining CAD features visually.
+- **Instant Classic Panel Toggle:** Switch between the Cinema Slate floating card and Blender's native N-Panel in one click from the card footer or Add-on Preferences (where you can also tune Brightness, Corner Radius, and CTA Accent).
+
 ## Features
 - **In-Place Mesh Updates:** Updates `SolidCraft/<Design>/Inbox` meshes in-place so Blender materials, modifiers, UV seams, and transforms are preserved across syncs.
 - **Mesh Quality & Chord Control:** Choose `Standard`, `Fine`, `Finest`, or an explicit `Custom Chord (mm)` tessellation tolerance directly from the Blender panel (`solidcraft-cli 0.51+`).
@@ -25,10 +33,10 @@ A Plasticity-style live bridge addon that syncs parametric CAD models from **Sol
 - **Undo-Safe:** Rescans the `Inbox` collection before every sync.
 
 ## Installation
-1. Download the latest `solidcraft-blender-addon-v1.3.0.zip` from [Releases](https://github.com/krisppy/solidcraft-to-blender/releases) (or zip the `solidcraft_bridge/` folder).
+1. Download the latest `solidcraft-blender-addon-v1.4.0.zip` from [Releases](https://github.com/krisppy/solidcraft-to-blender/releases) (or zip the `solidcraft_bridge/` folder).
 2. In **Blender**, go to **Edit → Preferences → Add-ons**.
-3. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.3.0.zip`.
-4. Enable **Object: SolidCraft Bridge**.
+3. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.4.0.zip`.
+4. Enable **Object: SolidCraft Bridge** (restart Blender if upgrading over an older version).
 5. Expand the addon preferences and verify `solidcraft-cli` was auto-detected (or browse to `solidcraft-cli.exe`).
 
 ## Usage

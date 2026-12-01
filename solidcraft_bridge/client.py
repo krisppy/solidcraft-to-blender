@@ -205,7 +205,7 @@ class SolidCraftClient:
             "capabilities": {},
             "clientInfo": {
                 "name": "solidcraft-blender-bridge",
-                "version": "1.3.0",
+                "version": "1.4.0",
             },
         })
         self._notify("notifications/initialized", {})
