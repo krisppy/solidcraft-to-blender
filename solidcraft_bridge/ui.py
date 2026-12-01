@@ -122,6 +122,48 @@ class OpenPreferencesButton(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class RefreshTabsButton(bpy.types.Operator):
+    bl_idname = "solidcraft.refresh_tabs"
+    bl_label = "Refresh Design Tabs"
+    bl_description = "Refresh open design tabs from SolidCraft (0.53+)"
+
+    @classmethod
+    def poll(cls, context):
+        return solidcraft_client.connected
+
+    def execute(self, context):
+        solidcraft_client.refresh_tabs()
+        return {'FINISHED'}
+
+
+class SwitchTabButton(bpy.types.Operator):
+    bl_idname = "solidcraft.switch_tab"
+    bl_label = "Switch SolidCraft Tab"
+    bl_description = "Switch the active design tab in SolidCraft and sync it to Blender"
+
+    tab_index: bpy.props.IntProperty(name="Tab Index", default=0)
+
+    @classmethod
+    def poll(cls, context):
+        return solidcraft_client.connected and not context.window_manager.solidcraft_busy
+
+    def execute(self, context):
+        sc = context.scene
+        sync_settings = {
+            "export_format": sc.prop_solidcraft_export_format,
+            "only_visible": sc.prop_solidcraft_only_visible,
+            "unit_scale": sc.prop_solidcraft_unit_scale,
+            "weld_vertices": sc.prop_solidcraft_weld_vertices,
+            "quad_mode": sc.prop_solidcraft_quad_mode,
+            "quality": sc.prop_solidcraft_mesh_quality,
+            "chord": sc.prop_solidcraft_chord_mm,
+            "glb_hierarchy": sc.prop_solidcraft_glb_hierarchy,
+            "usd_render_setup": sc.prop_solidcraft_usd_render_setup,
+        }
+        solidcraft_client.switch_tab(self.tab_index, sync_settings=sync_settings)
+        return {'FINISHED'}
+
+
 class SolidCraftPanel(bpy.types.Panel):
     bl_idname = "OBJECT_PT_solidcraft_panel"
     bl_label = f"SolidCraft (v{get_version_string()})"
@@ -142,7 +184,20 @@ class SolidCraftPanel(bpy.types.Panel):
             ver_tag = f" v{solidcraft_client.solidcraft_version}" if solidcraft_client.solidcraft_version else ""
             box.label(text=f"Connected{ver_tag}: {solidcraft_client.server}", icon='LINKED')
             if solidcraft_client.design_name:
-                box.label(text=f"Design: {solidcraft_client.design_name}")
+                row = box.row(align=True)
+                row.label(text=f"Design: {solidcraft_client.design_name}")
+                row.operator("solidcraft.refresh_tabs", text="", icon='FILE_REFRESH')
+            if len(solidcraft_client.open_tabs) > 1:
+                tabs_col = box.column(align=True)
+                tabs_col.label(text="Open Tabs:", icon='DUPLICATE')
+                for tab in solidcraft_client.open_tabs:
+                    label = tab["name"] + (" *" if tab.get("dirty") else "")
+                    op = tabs_col.operator(
+                        "solidcraft.switch_tab",
+                        text=label,
+                        depress=bool(tab.get("active")),
+                    )
+                    op.tab_index = int(tab.get("index", 0))
         else:
             cli_ok = bool(prefs and prefs.get_resolved_cli_path())
             if not cli_ok:

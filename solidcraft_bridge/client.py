@@ -22,14 +22,20 @@ class SolidCraftClient:
         self.design_name = ""
         self.solidcraft_version = ""
         self.available_tools = set()
+        self.open_tabs = []
+        self.supports_subscriptions = False
         self.last_error = ""
         self._legacy_inspect = False
 
         self._req_id = 0
-        self._rpc_lock = threading.Lock()
+        self._write_lock = threading.Lock()
+        self._pending_lock = threading.Lock()
+        self._pending_responses = {}
         self._sync_lock = threading.Lock()
         self._stop_event = threading.Event()
+        self._design_changed_event = threading.Event()
         self._live_thread = None
+        self._stdout_thread = None
         self._stderr_thread = None
         self._stderr_tail = []
         self._last_fingerprint = None
@@ -49,6 +55,17 @@ class SolidCraftClient:
             self._owns_temp_dir = True
         return self.temp_dir
 
+    def _tag_redraw(self):
+        def _apply():
+            screen = getattr(bpy.context, "screen", None)
+            if screen:
+                for area in screen.areas:
+                    if area.type == 'VIEW_3D':
+                        area.tag_redraw()
+            return None
+
+        bpy.app.timers.register(_apply, first_interval=0.001)
+
     def _set_status(self, message, busy=None):
         def _apply():
             wm = getattr(bpy.context, "window_manager", None)
@@ -57,9 +74,11 @@ class SolidCraftClient:
                     wm.solidcraft_status = message
                 if busy is not None and hasattr(wm, "solidcraft_busy"):
                     wm.solidcraft_busy = busy
-            for area in getattr(bpy.context, "screen", None).areas if getattr(bpy.context, "screen", None) else []:
-                if area.type == 'VIEW_3D':
-                    area.tag_redraw()
+            screen = getattr(bpy.context, "screen", None)
+            if screen:
+                for area in screen.areas:
+                    if area.type == 'VIEW_3D':
+                        area.tag_redraw()
             return None
 
         bpy.app.timers.register(_apply, first_interval=0.001)
@@ -75,6 +94,51 @@ class SolidCraftClient:
         except Exception:
             pass
 
+    def _read_stdout_loop(self, proc):
+        """Continuously read JSON-RPC responses and server notifications from solidcraft-cli mcp."""
+        try:
+            for line in iter(proc.stdout.readline, ""):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    msg = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+
+                if not isinstance(msg, dict):
+                    continue
+
+                if "id" in msg and msg["id"] is not None:
+                    req_id = msg["id"]
+                    with self._pending_lock:
+                        entry = self._pending_responses.pop(req_id, None)
+                    if entry is not None:
+                        entry["msg"] = msg
+                        entry["event"].set()
+                elif "method" in msg:
+                    self._handle_notification(msg.get("method", ""), msg.get("params"))
+        except Exception:
+            pass
+        finally:
+            code = proc.poll()
+            err = ConnectionError(f"solidcraft-cli mcp exited (code={code})")
+            with self._pending_lock:
+                pending = list(self._pending_responses.values())
+                self._pending_responses.clear()
+            for entry in pending:
+                entry["error"] = err
+                entry["event"].set()
+            self._design_changed_event.set()
+
+    def _handle_notification(self, method, params):
+        if method == "notifications/resources/updated":
+            uri = params.get("uri", "") if isinstance(params, dict) else ""
+            if not uri or uri == "solidcraft://design":
+                self._design_changed_event.set()
+        elif method == "notifications/resources/list_changed":
+            self._design_changed_event.set()
+
     def connect(self, cli_path, server="", token="", custom_temp_dir=""):
         if self.connected:
             return
@@ -86,6 +150,7 @@ class SolidCraftClient:
             return
 
         self._stop_event.clear()
+        self._design_changed_event.clear()
         self._set_status("Connecting to SolidCraft...", busy=True)
         thread = threading.Thread(
             target=self._connect_worker,
@@ -105,6 +170,9 @@ class SolidCraftClient:
 
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         self._stderr_tail = []
+        with self._pending_lock:
+            self._pending_responses.clear()
+
         self.proc = subprocess.Popen(
             cmd,
             stdin=subprocess.PIPE,
@@ -116,6 +184,13 @@ class SolidCraftClient:
             bufsize=1,
             creationflags=creationflags,
         )
+
+        self._stdout_thread = threading.Thread(
+            target=self._read_stdout_loop,
+            args=(self.proc,),
+            daemon=True,
+        )
+        self._stdout_thread.start()
 
         self._stderr_thread = threading.Thread(
             target=self._read_stderr_loop,
@@ -130,7 +205,7 @@ class SolidCraftClient:
             "capabilities": {},
             "clientInfo": {
                 "name": "solidcraft-blender-bridge",
-                "version": "1.2.0",
+                "version": "1.3.0",
             },
         })
         self._notify("notifications/initialized", {})
@@ -155,13 +230,24 @@ class SolidCraftClient:
             # Read SolidCraft version from serverInfo or version tool
             server_info = init_res.get("serverInfo") if isinstance(init_res, dict) else None
             sc_ver = server_info.get("version", "") if isinstance(server_info, dict) else ""
-            if not sc_ver and "version" in self.available_tools:
+            if not sc_ver:
                 try:
                     ver_info = self._call_tool("version", {})
                     if isinstance(ver_info, dict) and ver_info.get("version"):
                         sc_ver = str(ver_info["version"])
                 except Exception:
                     pass
+
+            # Subscribe to solidcraft://design resource updates when supported (solidcraft-cli 0.53+)
+            self.supports_subscriptions = False
+            caps = init_res.get("capabilities") if isinstance(init_res, dict) else None
+            res_caps = caps.get("resources") if isinstance(caps, dict) else None
+            if isinstance(res_caps, dict) and res_caps.get("subscribe"):
+                try:
+                    self._rpc("resources/subscribe", {"uri": "solidcraft://design"})
+                    self.supports_subscriptions = True
+                except Exception:
+                    self.supports_subscriptions = False
 
             self.connected = True
             self.server = server if server else "auto (local control)"
@@ -177,6 +263,9 @@ class SolidCraftClient:
             except Exception:
                 self.design_name = "SolidCraft_Design"
 
+            # Fetch open desktop tabs (solidcraft-cli 0.53+, ignored on headless/older CLI)
+            self.open_tabs = self._fetch_open_tabs()
+
             bpy.app.timers.register(lambda: self.handler.on_connect(), first_interval=0.001)
             ver_suffix = f" v{sc_ver}" if sc_ver else ""
             self._set_status(f"Connected{ver_suffix} ({self.server})", busy=False)
@@ -191,10 +280,13 @@ class SolidCraftClient:
     def disconnect(self):
         self.live_link = False
         self._stop_event.set()
+        self._design_changed_event.set()
         self._cleanup_process()
         self.connected = False
         self.design_name = ""
         self.solidcraft_version = ""
+        self.supports_subscriptions = False
+        self.open_tabs = []
         self.available_tools.clear()
         self._last_fingerprint = None
         bpy.app.timers.register(lambda: self.handler.on_disconnect(), first_interval=0.001)
@@ -228,45 +320,50 @@ class SolidCraftClient:
                 pass
             self.temp_dir = None
 
-    def _rpc(self, method, params):
+    def _rpc(self, method, params, timeout=120.0):
         if self.proc is None or self.proc.poll() is not None:
             raise ConnectionError("SolidCraft MCP process is not running")
 
-        with self._rpc_lock:
+        event = threading.Event()
+        entry = {"event": event, "msg": None, "error": None}
+
+        with self._write_lock:
             self._req_id += 1
             req_id = self._req_id
+            with self._pending_lock:
+                self._pending_responses[req_id] = entry
             payload = {
                 "jsonrpc": "2.0",
                 "id": req_id,
                 "method": method,
                 "params": params,
             }
-            self.proc.stdin.write(json.dumps(payload) + "\n")
-            self.proc.stdin.flush()
+            try:
+                self.proc.stdin.write(json.dumps(payload) + "\n")
+                self.proc.stdin.flush()
+            except Exception as exc:
+                with self._pending_lock:
+                    self._pending_responses.pop(req_id, None)
+                raise ConnectionError(f"Failed to send RPC '{method}': {exc}") from exc
 
-            while True:
-                line = self.proc.stdout.readline()
-                if not line:
-                    code = self.proc.poll()
-                    raise ConnectionError(f"solidcraft-cli mcp exited (code={code})")
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    msg = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
+        if not event.wait(timeout=timeout):
+            with self._pending_lock:
+                self._pending_responses.pop(req_id, None)
+            raise TimeoutError(f"SolidCraft MCP timed out waiting for '{method}'")
 
-                if msg.get("id") == req_id:
-                    if "error" in msg:
-                        err = msg["error"]
-                        raise RuntimeError(err.get("message", str(err)))
-                    return msg.get("result", {})
+        if entry["error"] is not None:
+            raise entry["error"]
+
+        msg = entry["msg"] or {}
+        if "error" in msg:
+            err = msg["error"]
+            raise RuntimeError(err.get("message", str(err)))
+        return msg.get("result", {})
 
     def _notify(self, method, params):
         if self.proc is None or self.proc.poll() is not None:
             return
-        with self._rpc_lock:
+        with self._write_lock:
             payload = {
                 "jsonrpc": "2.0",
                 "method": method,
@@ -281,6 +378,46 @@ class SolidCraftClient:
             text = _extract_mcp_text(result)
             raise RuntimeError(text or f"Tool '{name}' returned an error")
         return _parse_mcp_payload(result)
+
+    def _fetch_open_tabs(self):
+        """Query open SolidCraft desktop tabs via the 0.53+ documents MCP tool."""
+        try:
+            res = self._call_tool("documents", {})
+            return _parse_documents_tabs(res)
+        except Exception:
+            return []
+
+    def refresh_tabs(self):
+        if not self.connected:
+            return
+
+        def _worker():
+            tabs = self._fetch_open_tabs()
+            self.open_tabs = tabs
+            self._tag_redraw()
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def switch_tab(self, index, sync_settings=None):
+        if not self.connected:
+            return
+
+        def _worker():
+            try:
+                self._set_status("Switching SolidCraft tab...", busy=True)
+                self._call_tool("documents", {"action": "switch", "index": int(index)})
+                self.open_tabs = self._fetch_open_tabs()
+                info = self.inspect_design()
+                self.design_name = _extract_design_name(info)
+                self._last_fingerprint = None
+                self._set_status(f"Switched to {self.design_name}", busy=False)
+                if sync_settings is not None:
+                    self._refresh_worker(**sync_settings)
+            except Exception as exc:
+                self.handler.report({'WARNING'}, f"Tab switch failed: {exc}")
+                self._set_status(f"Tab switch failed: {exc}", busy=False)
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     def inspect_design(self):
         # Request minimal metadata (no heavy geometry measurement, sketches, timeline, or joints)
@@ -342,8 +479,9 @@ class SolidCraftClient:
             if usd_render_setup and usd_render_setup.strip():
                 args["render_setup"] = usd_render_setup.strip()
 
+        export_res = None
         try:
-            self._call_tool("export", args)
+            export_res = self._call_tool("export", args)
         except RuntimeError as exc:
             err_lower = str(exc).lower()
             # Graceful fallback if an older SolidCraft version rejects newer parameters
@@ -352,8 +490,8 @@ class SolidCraftClient:
                 if bodies:
                     minimal_args["bodies"] = bodies
                 try:
-                    self._call_tool("export", minimal_args)
-                    return out_path, export_format
+                    export_res = self._call_tool("export", minimal_args)
+                    return out_path, export_format, _extract_export_meta(export_res)
                 except RuntimeError as exc2:
                     exc = exc2
                     err_lower = str(exc2).lower()
@@ -362,11 +500,11 @@ class SolidCraftClient:
                 fallback_fmt = "3mf" if export_format == "3mf-tagged" else "glb" if export_format in ("usdz", "usdc") else "obj"
                 fallback_ext = ext_map.get(fallback_fmt, "obj")
                 out_path = os.path.join(self.temp_dir, f"solidcraft_bridge_sync.{fallback_ext}")
-                self._call_tool("export", {"path": out_path, "format": fallback_fmt})
-                return out_path, fallback_fmt
+                export_res = self._call_tool("export", {"path": out_path, "format": fallback_fmt})
+                return out_path, fallback_fmt, _extract_export_meta(export_res)
             raise
 
-        return out_path, export_format
+        return out_path, export_format, _extract_export_meta(export_res)
 
     def refresh(
         self,
@@ -418,6 +556,7 @@ class SolidCraftClient:
             design_info = self.inspect_design()
             self.design_name = _extract_design_name(design_info)
             self._last_fingerprint = _compute_fingerprint(design_info)
+            self.open_tabs = self._fetch_open_tabs() or self.open_tabs
 
             bodies_filter = None
             if only_visible:
@@ -425,7 +564,7 @@ class SolidCraftClient:
                 if visible_bodies is not None and len(visible_bodies) > 0:
                     bodies_filter = visible_bodies
 
-            out_path, actual_fmt = self.export_model(
+            out_path, actual_fmt, export_meta = self.export_model(
                 export_format=export_format,
                 bodies=bodies_filter,
                 quality=quality,
@@ -433,6 +572,20 @@ class SolidCraftClient:
                 glb_hierarchy=glb_hierarchy,
                 usd_render_setup=usd_render_setup,
             )
+
+            skipped = export_meta.get("skipped", [])
+            warnings = export_meta.get("warnings", [])
+            if skipped:
+                self.handler.report({'WARNING'}, f"Skipped unmeshable bodies: {', '.join(skipped)}")
+            for warn in warnings[:5]:
+                self.handler.report({'WARNING'}, f"SolidCraft export warning: {warn}")
+
+            notes = []
+            if skipped:
+                notes.append(f"{len(skipped)} skipped")
+            if warnings:
+                notes.append(f"{len(warnings)} warn")
+            note_suffix = f" ({', '.join(notes)})" if notes else ""
 
             def _apply_sync():
                 try:
@@ -446,7 +599,7 @@ class SolidCraftClient:
                         quad_mode=quad_mode,
                     )
                     ts = time.strftime("%H:%M:%S")
-                    self._set_status(f"Synced {count} bodies at {ts}", busy=False)
+                    self._set_status(f"Synced {count} bodies{note_suffix} at {ts}", busy=False)
                 except Exception as exc:
                     self.handler.report({'ERROR'}, f"Import failed: {exc}")
                     self._set_status(f"Import error: {exc}", busy=False)
@@ -469,16 +622,19 @@ class SolidCraftClient:
             return
         self.live_link = True
         self._stop_event.clear()
+        self._design_changed_event.clear()
         self._live_thread = threading.Thread(
             target=self._live_link_loop,
             args=(get_settings_fn,),
             daemon=True,
         )
         self._live_thread.start()
-        self._set_status("Live Link active")
+        mode_tag = " (instant push)" if self.supports_subscriptions else ""
+        self._set_status(f"Live Link active{mode_tag}")
 
     def stop_live_link(self):
         self.live_link = False
+        self._design_changed_event.set()
         self._set_status("Live Link stopped")
 
     def _live_link_loop(self, get_settings_fn):
@@ -509,7 +665,9 @@ class SolidCraftClient:
                     self._set_status("Disconnected (SolidCraft closed)", busy=False)
                     break
 
-            self._stop_event.wait(interval)
+            # Wake immediately on MCP resources/updated push notification, or fall back to poll interval
+            self._design_changed_event.wait(timeout=interval)
+            self._design_changed_event.clear()
 
 
 def _extract_mcp_text(result):
@@ -536,6 +694,47 @@ def _parse_mcp_payload(result):
         return json.loads(text)
     except json.JSONDecodeError:
         return {"raw_text": text}
+
+
+def _extract_export_meta(export_res):
+    skipped = []
+    warnings = []
+    if isinstance(export_res, dict):
+        raw_skipped = export_res.get("skipped")
+        if isinstance(raw_skipped, list):
+            skipped = [str(x) for x in raw_skipped if x]
+        raw_warnings = export_res.get("warnings")
+        if isinstance(raw_warnings, list):
+            warnings = [str(x) for x in raw_warnings if x]
+    return {"skipped": skipped, "warnings": warnings}
+
+
+def _parse_documents_tabs(res):
+    raw_list = None
+    if isinstance(res, list):
+        raw_list = res
+    elif isinstance(res, dict):
+        for key in ("documents", "tabs", "items"):
+            if isinstance(res.get(key), list):
+                raw_list = res[key]
+                break
+    if not raw_list:
+        return []
+
+    tabs = []
+    for i, item in enumerate(raw_list):
+        if isinstance(item, dict):
+            idx = item.get("index", i)
+            name = item.get("name") or item.get("title") or f"Tab {idx + 1}"
+            tabs.append({
+                "index": int(idx),
+                "name": str(name),
+                "active": bool(item.get("active", False)),
+                "dirty": bool(item.get("dirty", False) or item.get("unsaved", False)),
+            })
+        elif isinstance(item, str):
+            tabs.append({"index": i, "name": item, "active": False, "dirty": False})
+    return tabs
 
 
 def _extract_design_name(info) -> str:

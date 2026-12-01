@@ -1,4 +1,4 @@
-# SolidCraft Bridge for Blender (v1.2.0)
+# SolidCraft Bridge for Blender (v1.3.0)
 
 A Plasticity-style live bridge addon that syncs parametric CAD models from **SolidCraft** directly into **Blender** (4.2+ / 5.x) with zero external Python dependencies.
 
@@ -8,12 +8,14 @@ A Plasticity-style live bridge addon that syncs parametric CAD models from **Sol
 - **Multiple Export Formats:** Supports `3mf-tagged`, `3mf`, `usdz`, `usdc`, `glb`, `obj`, and `stl`.
 - **Quad Faces:** Converts triangulated CAD exports into quad faces (`All Quads (100%)`, `Join Quads (Low Poly)`, or `Off`) while strictly preserving CAD B-Rep face boundaries and sharp edges.
 - **CAD Face ID Utilities:** Supports `3mf-tagged` exports (with automatic dihedral-angle fallback) to power **Select SolidCraft Face(s)**, **Select SolidCraft Edges**, **Auto Mark Edges**, **Merge UV Seams**, and **Paint SolidCraft Faces**.
-- **Fast Live Link:** Uses `solidcraft-cli mcp --compact --structured` and revision-based `inspect_design` polling to re-sync automatically when your SolidCraft design actually changes.
+- **Instant Event-Driven Live Link:** Subscribes to `solidcraft://design` MCP resource updates (`solidcraft-cli 0.53+`) with revision-based polling fallback.
+- **Open Design Tab Switcher:** Switch between open SolidCraft desktop tabs directly from the Blender panel (`solidcraft-cli 0.53+`).
+- **Export Diagnostics:** Surfaces skipped unmeshable bodies and export warnings in Blender's status bar and console.
 - **Undo-Safe:** Rescans the `Inbox` collection before every sync.
 
 ## Installation
 1. In **Blender**, go to **Edit → Preferences → Add-ons**.
-2. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.2.0.zip`.
+2. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.3.0.zip`.
 3. Enable **Object: SolidCraft Bridge**.
 4. Expand the addon preferences and verify `solidcraft-cli` was auto-detected (or browse to `solidcraft-cli.exe`).
 

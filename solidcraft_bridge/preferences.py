@@ -12,6 +12,15 @@ def find_solidcraft_cli() -> str:
     if found:
         return found
 
+    # Check alongside solidcraft desktop executable if solidcraft is on PATH
+    app_exe = shutil.which("solidcraft")
+    if app_exe:
+        app_dir = os.path.dirname(os.path.realpath(app_exe))
+        cli_name = "solidcraft-cli.exe" if platform.system() == "Windows" else "solidcraft-cli"
+        sibling = os.path.join(app_dir, cli_name)
+        if os.path.isfile(sibling):
+            return sibling
+
     system = platform.system()
     candidates = []
 

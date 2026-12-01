@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/krisppy/solidcraft-to-blender/releases/latest"><img src="https://img.shields.io/github/v/release/krisppy/solidcraft-to-blender?style=flat-square&color=f97316" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Blender-4.2%2B%20%7C%205.x-EA7600?style=flat-square&logo=blender&logoColor=white" alt="Blender 4.2+ / 5.x" />
-  <img src="https://img.shields.io/badge/SolidCraft-CLI%200.51%2B-06b6d4?style=flat-square" alt="SolidCraft CLI 0.51+" />
+  <img src="https://img.shields.io/badge/SolidCraft-CLI%200.53%2B-06b6d4?style=flat-square" alt="SolidCraft CLI 0.53+" />
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-blue?style=flat-square" alt="License" />
 </p>
 
@@ -19,13 +19,15 @@ A Plasticity-style live bridge addon that syncs parametric CAD models from **Sol
 - **Multiple Export Formats:** Supports `3mf-tagged` (B-Rep face IDs), `3mf`, `usdz` / `usdc` (native Z-up OpenUSD in meters with materials, decals, and optional SolidCraft Render Setup PBR/glass textures), `glb` (PBR + Glass transmission + optional hierarchy), `obj`, and `stl`.
 - **Quad Faces:** Converts triangulated CAD exports into quad faces (`All Quads (100%)`, `Join Quads (Low Poly)`, or `Off`) while strictly preserving CAD B-Rep face boundaries and sharp edges.
 - **CAD Face ID Utilities:** Supports `3mf-tagged` exports (with automatic dihedral-angle fallback) to power **Select SolidCraft Face(s)**, **Select SolidCraft Edges**, **Auto Mark Edges**, **Merge UV Seams**, and **Paint SolidCraft Faces**.
-- **Fast Live Link:** Uses `solidcraft-cli mcp --compact --structured` and minimal revision-based `inspect_design` polling (ignoring selection-only changes) to re-sync automatically when your design changes.
+- **Instant Event-Driven Live Link:** Subscribes to `solidcraft://design` MCP resource updates (`solidcraft-cli 0.53+`) to sync immediately when your design changes, with revision-based polling fallback.
+- **Open Design Tab Switcher:** List and switch between open SolidCraft desktop tabs directly from Blender (`solidcraft-cli 0.53+`).
+- **Export Diagnostics:** Surfaces skipped unmeshable bodies and export warnings in Blender's status bar and console.
 - **Undo-Safe:** Rescans the `Inbox` collection before every sync.
 
 ## Installation
-1. Download the latest `solidcraft-blender-addon-v1.2.0.zip` from [Releases](https://github.com/krisppy/solidcraft-to-blender/releases) (or zip the `solidcraft_bridge/` folder).
+1. Download the latest `solidcraft-blender-addon-v1.3.0.zip` from [Releases](https://github.com/krisppy/solidcraft-to-blender/releases) (or zip the `solidcraft_bridge/` folder).
 2. In **Blender**, go to **Edit → Preferences → Add-ons**.
-3. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.2.0.zip`.
+3. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.3.0.zip`.
 4. Enable **Object: SolidCraft Bridge**.
 5. Expand the addon preferences and verify `solidcraft-cli` was auto-detected (or browse to `solidcraft-cli.exe`).
 
@@ -37,7 +39,7 @@ A Plasticity-style live bridge addon that syncs parametric CAD models from **Sol
 
 ## Requirements
 - **Blender** 4.2.0 or newer
-- **SolidCraft** with `solidcraft-cli` (0.51+ recommended; backwards-compatible with older builds)
+- **SolidCraft** with `solidcraft-cli` (0.53+ recommended; backwards-compatible with older builds)
 
 ## License
 GNU General Public License v3.0 or later (`GPL-3.0-or-later`).
