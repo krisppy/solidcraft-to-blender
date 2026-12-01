@@ -184,35 +184,49 @@ class SwitchToCardButton(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class SolidCraftCardHostPanel(bpy.types.Panel):
+    """Transparent tab host active only while the Cinema Slate floating card is on."""
+    bl_idname = "OBJECT_PT_solidcraft_card_host"
+    bl_label = "SolidCraft"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'SolidCraft'
+    bl_options = {'HIDE_HEADER'}
+
+    @classmethod
+    def poll(cls, context):
+        from . import cinema_ui
+        return (
+            cinema_ui.is_card_mode_enabled(context)
+            and cinema_ui._STATE.get("handle") is not None
+            and not cinema_ui._STATE.get("failed")
+        )
+
+    def draw(self, context):
+        from . import cinema_ui
+        cinema_ui.note_panel_drawn(context)
+
+
 class SolidCraftPanel(bpy.types.Panel):
     bl_idname = "OBJECT_PT_solidcraft_panel"
     bl_label = f"SolidCraft (v{get_version_string()})"
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
     bl_category = 'SolidCraft'
-    bl_options = {'HIDE_HEADER'}
+
+    @classmethod
+    def poll(cls, context):
+        return not SolidCraftCardHostPanel.poll(context)
 
     def draw(self, context):
         from . import cinema_ui
-
-        # Notify cinema_ui that our sidebar tab is active, and stay empty while
-        # the Cinema Slate GPU card renders cleanly over this region.
-        if (
-            cinema_ui.is_card_mode_enabled(context)
-            and cinema_ui._STATE.get("handle") is not None
-            and not cinema_ui._STATE.get("failed")
-        ):
-            cinema_ui.note_panel_drawn(context)
-            return
 
         layout = self.layout
         scene = context.scene
         wm = context.window_manager
         prefs = _get_addon_prefs(context)
 
-        hdr = layout.row(align=True)
-        hdr.label(text=f"SolidCraft (v{get_version_string()})", icon='MESH_CUBE')
-        hdr.operator("solidcraft.switch_to_card", text="Cinema Card", icon='WINDOW')
+        layout.operator("solidcraft.switch_to_card", text="Switch to Cinema Card", icon='WINDOW')
 
         if cinema_ui._STATE.get("failed"):
             err_box = layout.box()

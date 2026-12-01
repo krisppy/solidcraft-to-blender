@@ -33,11 +33,14 @@ A Plasticity-style live bridge addon that syncs parametric CAD models from **Sol
 - **Undo-Safe:** Rescans the `Inbox` collection before every sync.
 
 ## Installation
-1. Download the latest `solidcraft-blender-addon-v1.4.0.zip` from [Releases](https://github.com/krisppy/solidcraft-to-blender/releases) (or zip the `solidcraft_bridge/` folder).
+1. Download the latest `solidcraft-blender-addon-v1.4.1.zip` from [Releases](https://github.com/krisppy/solidcraft-to-blender/releases) (or zip the `solidcraft_bridge/` folder).
 2. In **Blender**, go to **Edit → Preferences → Add-ons**.
-3. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.4.0.zip`.
-4. Enable **Object: SolidCraft Bridge** (restart Blender if upgrading over an older version).
+3. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.4.1.zip`.
+4. Enable **Object: SolidCraft Bridge**.
 5. Expand the addon preferences and verify `solidcraft-cli` was auto-detected (or browse to `solidcraft-cli.exe`).
+
+> [!IMPORTANT]
+> **Restart Blender once after installing or upgrading** so the **Cinema Slate** floating viewport card initializes cleanly.
 
 ## Usage
 1. In **SolidCraft**, enable the local Control Channel in **Preferences** (or launch SolidCraft with `solidcraft --control 7878`).

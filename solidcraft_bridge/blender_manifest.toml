@@ -1,13 +1,13 @@
 schema_version = "1.0.0"
 
 id = "solidcraft_bridge"
-version = "1.4.0"
+version = "1.4.1"
 name = "SolidCraft Bridge"
 tagline = "Live bridge from SolidCraft parametric CAD to Blender via solidcraft-cli MCP"
 maintainer = "SolidCraft Bridge Contributors"
 type = "add-on"
 
-website = "https://docs.blender.org"
+website = "https://github.com/krisppy/solidcraft-to-blender"
 
 tags = ["Object", "Import-Export", "Mesh"]
 
