@@ -2,7 +2,7 @@ bl_info = {
     "name": "SolidCraft Bridge",
     "description": "Live bridge from SolidCraft parametric CAD to Blender via solidcraft-cli MCP",
     "author": "SolidCraft Bridge Contributors",
-    "version": (1, 4, 2),
+    "version": (1, 4, 3),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > SolidCraft",
     "category": "Object",
@@ -13,16 +13,27 @@ def get_version_string():
     return ".".join(str(v) for v in bl_info["version"])
 
 
+import importlib
 import bpy
 
-from .client import SolidCraftClient
-from .handler import SceneHandler
+_reloading = "cinema_ui" in locals()
+if _reloading:
+    importlib.reload(client)
+    importlib.reload(handler)
+else:
+    from . import client, handler
 
-handler = SceneHandler()
-solidcraft_client = SolidCraftClient(handler)
-handler.client = solidcraft_client
+handler_inst = handler.SceneHandler()
+solidcraft_client = client.SolidCraftClient(handler_inst)
+handler_inst.client = solidcraft_client
 
-from . import cinema_ui, operators, preferences, ui
+if _reloading:
+    importlib.reload(preferences)
+    importlib.reload(operators)
+    importlib.reload(cinema_ui)
+    importlib.reload(ui)
+else:
+    from . import cinema_ui, operators, preferences, ui
 
 
 def select_similar(self, context):

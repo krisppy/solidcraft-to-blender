@@ -1,4 +1,4 @@
-# SolidCraft Bridge for Blender (v1.4.2)
+# SolidCraft Bridge for Blender (v1.4.3)
 
 A Plasticity-style live bridge addon that syncs parametric CAD models from **SolidCraft** directly into **Blender** (4.2+ / 5.x) with zero external Python dependencies.
 
@@ -16,7 +16,7 @@ A Plasticity-style live bridge addon that syncs parametric CAD models from **Sol
 
 ## Installation
 1. In **Blender**, go to **Edit → Preferences → Add-ons**.
-2. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.4.2.zip`.
+2. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.4.3.zip`.
 3. Enable **Object: SolidCraft Bridge** and **restart Blender once** so the Cinema Slate floating viewport card initializes cleanly.
 4. Expand the addon preferences and verify `solidcraft-cli` was auto-detected (or browse to `solidcraft-cli.exe`).
 
