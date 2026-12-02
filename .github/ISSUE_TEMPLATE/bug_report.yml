@@ -1,0 +1,72 @@
+name: "Bug Report"
+description: "Report a crash, error, or unexpected behavior"
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: addon_version
+    attributes:
+      label: "SolidCraft Bridge Version"
+      description: "Found in Edit -> Preferences -> Add-ons."
+      placeholder: "e.g. v1.5.1"
+    validations:
+      required: true
+  - type: input
+    id: blender_version
+    attributes:
+      label: "Blender Version"
+      placeholder: "e.g. 4.2.0, 5.0.0, 5.3.0"
+    validations:
+      required: true
+  - type: input
+    id: solidcraft_version
+    attributes:
+      label: "SolidCraft / solidcraft-cli Version"
+      placeholder: "e.g. 0.53.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: ui_mode
+    attributes:
+      label: "UI Mode"
+      options:
+        - "Cinema Slate Floating Card"
+        - "Classic Panel"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: "Operating System"
+      options:
+        - "Windows"
+        - "macOS"
+        - "Linux"
+    validations:
+      required: true
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: "What happened?"
+      description: "Describe the bug clearly and what you expected to happen instead."
+      placeholder: "When I click X, Y happens instead of Z..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce"
+      description: "Minimal steps to reproduce the issue."
+      placeholder: "1. Open ...
+2. Click ...
+3. See error ..."
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Console error / Logs / Screenshots"
+      description: "Paste any Python traceback or console output, and drag-and-drop screenshots if helpful."
+      placeholder: "Paste console traceback here..."
+    validations:
+      required: false

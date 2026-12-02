@@ -52,5 +52,9 @@ A Plasticity-style live bridge addon that syncs parametric CAD models from **Sol
 - **Blender** 4.2.0 or newer
 - **SolidCraft** with `solidcraft-cli` (0.53+ recommended; backwards-compatible with older builds)
 
+## Support, Feedback & Discussions
+- **Bug Reports & Feature Requests:** Open a structured report in **[Issues](https://github.com/krisppy/solidcraft-to-blender/issues/new/choose)**.
+- **Questions, Ideas & Show and Tell:** Join the community in **[Discussions](https://github.com/krisppy/solidcraft-to-blender/discussions)**.
+
 ## License
 GNU General Public License v3.0 or later (`GPL-3.0-or-later`).
