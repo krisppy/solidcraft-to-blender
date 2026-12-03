@@ -13,6 +13,8 @@
 
 A Plasticity-style live bridge addon that syncs parametric CAD models from **SolidCraft** directly into **Blender** (4.2+ / 5.x) with zero external Python dependencies.
 
+> **Support Development ($3+ on Gumroad):** SolidCraft Bridge is open-source. If it saves you time in your pipeline, please consider picking it up for **$3+ on [Gumroad](https://pkrisppy.gumroad.com/l/dsmvir)** — every purchase directly helps support ongoing maintenance and new free 3D tools.
+
 ## Cinema Slate Viewport UI
 <p align="center">
   <img src="assets/solidcraft-n-panel.png" alt="SolidCraft Bridge Cinema Slate Floating Card UI with Animated Hover Tooltip" width="520" />
