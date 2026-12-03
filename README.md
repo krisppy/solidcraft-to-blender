@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/krisppy/solidcraft-to-blender/releases/latest"><img src="https://img.shields.io/github/v/release/krisppy/solidcraft-to-blender?style=flat-square&color=f97316" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Blender-4.2%2B%20%7C%205.x-EA7600?style=flat-square&logo=blender&logoColor=white" alt="Blender 4.2+ / 5.x" />
-  <img src="https://img.shields.io/badge/SolidCraft-CLI%200.53%2B-06b6d4?style=flat-square" alt="SolidCraft CLI 0.53+" />
+  <img src="https://img.shields.io/badge/SolidCraft-CLI%200.54%2B-06b6d4?style=flat-square" alt="SolidCraft CLI 0.54+" />
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-blue?style=flat-square" alt="License" />
 </p>
 
@@ -35,9 +35,9 @@ A Plasticity-style live bridge addon that syncs parametric CAD models from **Sol
 - **Undo-Safe:** Rescans the `Inbox` collection before every sync.
 
 ## Installation
-1. Download the latest `solidcraft-blender-addon-v1.5.1.zip` from [Releases](https://github.com/krisppy/solidcraft-to-blender/releases) (or zip the `solidcraft_bridge/` folder).
+1. Download the latest `solidcraft-blender-addon-v1.5.2.zip` from [Releases](https://github.com/krisppy/solidcraft-to-blender/releases) (or zip the `solidcraft_bridge/` folder).
 2. In **Blender**, go to **Edit → Preferences → Add-ons**.
-3. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.5.1.zip`.
+3. Click the top-right drop-down (or **Install...**) → **Install from Disk...** and select `solidcraft-blender-addon-v1.5.2.zip`.
 4. Enable **Object: SolidCraft Bridge**.
 5. Expand the addon preferences and verify `solidcraft-cli` was auto-detected (or browse to `solidcraft-cli.exe`).
 
@@ -52,7 +52,7 @@ A Plasticity-style live bridge addon that syncs parametric CAD models from **Sol
 
 ## Requirements
 - **Blender** 4.2.0 or newer
-- **SolidCraft** with `solidcraft-cli` (0.53+ recommended; backwards-compatible with older builds)
+- **SolidCraft** with `solidcraft-cli` (`0.54+` recommended via `--all-tools`; backwards-compatible with `0.53.x` and older builds)
 
 ## Support, Feedback & Discussions
 - **Bug Reports & Feature Requests:** Open a structured report in **[Issues](https://github.com/krisppy/solidcraft-to-blender/issues/new/choose)**.

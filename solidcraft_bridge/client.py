@@ -159,10 +159,10 @@ class SolidCraftClient:
         )
         thread.start()
 
-    def _spawn_mcp_process(self, cli_path, server, token, temp_dir, use_modern_flags=True):
+    def _spawn_mcp_process(self, cli_path, server, token, temp_dir, extra_flags=()):
         cmd = [cli_path, "mcp", "--allow-path", temp_dir]
-        if use_modern_flags:
-            cmd.extend(["--compact", "--structured"])
+        if extra_flags:
+            cmd.extend(list(extra_flags))
         if server:
             cmd.extend(["--connect", server])
             if token:
@@ -205,7 +205,7 @@ class SolidCraftClient:
             "capabilities": {},
             "clientInfo": {
                 "name": "solidcraft-blender-bridge",
-                "version": "1.5.1",
+                "version": "1.5.2",
             },
         })
         self._notify("notifications/initialized", {})
@@ -214,12 +214,23 @@ class SolidCraftClient:
     def _connect_worker(self, cli_path, server, token, custom_temp_dir):
         try:
             temp_dir = self._ensure_temp_dir(custom_temp_dir)
-            try:
-                init_res = self._spawn_mcp_process(cli_path, server, token, temp_dir, use_modern_flags=True)
-            except Exception:
-                # Fallback for older solidcraft-cli builds that do not support --compact / --structured
-                self._terminate_process_only()
-                init_res = self._spawn_mcp_process(cli_path, server, token, temp_dir, use_modern_flags=False)
+            init_res = None
+            last_spawn_exc = None
+            for flag_set in (
+                ("--compact", "--structured", "--all-tools"),
+                ("--compact", "--structured"),
+                (),
+            ):
+                try:
+                    init_res = self._spawn_mcp_process(
+                        cli_path, server, token, temp_dir, extra_flags=flag_set
+                    )
+                    break
+                except Exception as exc:
+                    last_spawn_exc = exc
+                    self._terminate_process_only()
+            if init_res is None:
+                raise last_spawn_exc or RuntimeError("Failed to start solidcraft-cli mcp")
 
             # Discover available tools
             tools_res = self._rpc("tools/list", {})
