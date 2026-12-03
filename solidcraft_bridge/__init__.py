@@ -2,7 +2,7 @@ bl_info = {
     "name": "SolidCraft Bridge",
     "description": "Live bridge from SolidCraft parametric CAD to Blender via solidcraft-cli MCP",
     "author": "SolidCraft Bridge Contributors",
-    "version": (1, 5, 2),
+    "version": (1, 5, 3),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > SolidCraft",
     "category": "Object",
