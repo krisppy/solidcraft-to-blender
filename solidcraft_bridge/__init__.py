@@ -2,15 +2,18 @@ bl_info = {
     "name": "SolidCraft Bridge",
     "description": "Live bridge from SolidCraft parametric CAD to Blender via solidcraft-cli MCP",
     "author": "SolidCraft Bridge Contributors",
-    "version": (1, 5, 3),
+    "version": (1, 5, 4),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > SolidCraft",
     "category": "Object",
 }
 
 
+_ADDON_VERSION = ".".join(str(v) for v in bl_info["version"])
+
+
 def get_version_string():
-    return ".".join(str(v) for v in bl_info["version"])
+    return _ADDON_VERSION
 
 
 import importlib
